@@ -143,6 +143,7 @@
 
   function setFocus(i){
     if(i === focus) return;
+    if(briefMoon) closeBrief();
     focus = i;
     root.classList.toggle('zoomed', i >= 0);
     filterBtns.forEach(function(b){ b.setAttribute('aria-pressed', String(parseInt(b.dataset.focus, 10) === i)); });
@@ -187,7 +188,118 @@
   });
   sun.addEventListener('click', function(){ setFocus(-1); });
   caption.querySelector('.orrery-back').addEventListener('click', function(){ setFocus(-1); });
-  root.addEventListener('keydown', function(e){ if(e.key === 'Escape') setFocus(-1); });
+  root.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !briefMoon) setFocus(-1); });
+
+  /* ---------- mission briefs ----------
+     Clicking a moon zooms the map into it and slides in a brief for the project.
+     Optional fields on a WORK item in js/main.js fill it out further:
+       brief:  "what the project set out to do"
+       result: "what it achieved"
+       before: "assets/work/name-before.jpg", after: "assets/work/name-after.jpg"  (before/after slider) */
+  var viewport = root.parentElement;
+  var briefMoon = null, briefSys = null;
+  var brief = make('div', 'mission-brief');
+  brief.setAttribute('role', 'dialog');
+  brief.setAttribute('aria-labelledby', 'mbTitle');
+  brief.hidden = true;
+  brief.innerHTML =
+    '<button type="button" class="mb-close" aria-label="Close the brief">&times;</button>' +
+    '<p class="eyebrow">Mission brief &middot; <span class="mb-cat"></span></p>' +
+    '<h3 id="mbTitle" tabindex="-1"></h3>' +
+    '<p class="mb-objective"></p>' +
+    '<dl class="mb-facts"></dl>' +
+    '<div class="mb-media"></div>' +
+    '<a class="btn btn-solid mb-visit" target="_blank" rel="noopener"></a>' +
+    '<div class="mb-nav"><button type="button" class="mb-prev">&larr; Previous</button><span class="mb-count"></span><button type="button" class="mb-next">Next &rarr;</button></div>';
+  viewport.appendChild(brief);
+  var mb = {
+    cat:brief.querySelector('.mb-cat'), title:brief.querySelector('h3'), obj:brief.querySelector('.mb-objective'),
+    facts:brief.querySelector('.mb-facts'), media:brief.querySelector('.mb-media'), visit:brief.querySelector('.mb-visit'),
+    count:brief.querySelector('.mb-count')
+  };
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]; }); }
+
+  function fillBrief(s, m){
+    var it = m.it;
+    mb.cat.textContent = s.cat.cat;
+    mb.title.textContent = it.name;
+    mb.obj.textContent = it.brief || s.cat.desc;
+    var rows = [['Craft', it.tag + (it.dual ? ' ' + it.dual : '')]];
+    if(it.note) rows.push(['Sector', it.note]);
+    rows.push(['Coordinates', domainOf(it.url)]);
+    if(it.result) rows.push(['Result', it.result]);
+    mb.facts.innerHTML = rows.map(function(r){ return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('');
+    mb.media.innerHTML = '';
+    if(it.before && it.after) mb.media.appendChild(beforeAfter(it));
+    mb.visit.href = it.url;
+    mb.visit.innerHTML = 'Visit the site &nearr;';
+    mb.visit.setAttribute('aria-label', 'Visit ' + domainOf(it.url) + ' (opens in a new tab)');
+    mb.count.textContent = (s.moons.indexOf(m) + 1) + ' / ' + s.moons.length;
+  }
+  // zoom so the moon lands in the clear space beside the brief (above it on phones)
+  function aim(m){
+    var W = root.clientWidth, H = root.clientHeight, S = 2.4, phone = W < 640;
+    var tx = phone ? W / 2 : Math.max(W * 0.28, (W - 430) / 2), ty = phone ? H * 0.22 : H / 2;
+    root.style.transformOrigin = '0 0';
+    root.style.transform = 'translate(' + (tx - m.x * S).toFixed(1) + 'px,' + (ty - m.y * S).toFixed(1) + 'px) scale(' + S + ')';
+    systems.forEach(function(o){ o.moons.forEach(function(x){ x.el.classList.toggle('briefed', x === m); }); });
+  }
+  function openBrief(s, m){
+    briefMoon = m; briefSys = s;
+    hideTip();
+    fillBrief(s, m);
+    aim(m);
+    viewport.classList.add('briefing');
+    brief.hidden = false;
+    requestAnimationFrame(function(){ brief.classList.add('in'); mb.title.focus({preventScroll:true}); });
+  }
+  function closeBrief(){
+    if(!briefMoon) return;
+    var back = briefMoon.el;
+    briefMoon = briefSys = null;
+    viewport.classList.remove('briefing');
+    root.style.transform = '';
+    back.classList.remove('briefed');
+    brief.classList.remove('in');
+    setTimeout(function(){ if(!briefMoon) brief.hidden = true; }, 450);
+    back.focus({preventScroll:true});
+  }
+  function step(d){
+    var list = briefSys.moons, i = (list.indexOf(briefMoon) + d + list.length) % list.length;
+    briefMoon = list[i];
+    fillBrief(briefSys, briefMoon);
+    aim(briefMoon);
+  }
+  brief.querySelector('.mb-close').addEventListener('click', closeBrief);
+  brief.querySelector('.mb-prev').addEventListener('click', function(){ step(-1); });
+  brief.querySelector('.mb-next').addEventListener('click', function(){ step(1); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && briefMoon) closeBrief(); });
+  viewport.addEventListener('click', function(e){   // clicking the zoomed map behind the brief closes it
+    if(briefMoon && !brief.contains(e.target)){ e.preventDefault(); e.stopPropagation(); closeBrief(); }
+  }, true);
+  systems.forEach(function(s){
+    s.moons.forEach(function(m){
+      m.el.addEventListener('click', function(e){
+        if(e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;   // modified clicks still open the site
+        e.preventDefault();
+        openBrief(s, m);
+      });
+    });
+  });
+
+  /* before/after comparison: drag (or arrow-key) the divider */
+  function beforeAfter(it){
+    var box = make('div', 'ba');
+    box.style.setProperty('--pos', '50%');
+    box.innerHTML =
+      '<img class="ba-after" alt="' + esc(it.name) + ', after" src="' + esc(it.after) + '">' +
+      '<img class="ba-before" alt="' + esc(it.name) + ', before" src="' + esc(it.before) + '">' +
+      '<span class="ba-tag ba-l">Before</span><span class="ba-tag ba-r">After</span>' +
+      '<input class="ba-range" type="range" min="0" max="100" value="50" aria-label="Compare before and after">';
+    var range = box.querySelector('input');
+    range.addEventListener('input', function(){ box.style.setProperty('--pos', range.value + '%'); });
+    return box;
+  }
 
   function showTip(m){
     hoverMoon = m;
@@ -216,7 +328,7 @@
     var k = clamp(W / 1100, 0.55, 1);        // shrink bodies on narrow screens
     var narrow = W < 640;
 
-    var speed = reduce ? 0 : hoverMoon ? 0 : hoverPlanet ? 0.3 : 1;
+    var speed = reduce ? 0 : (hoverMoon || briefMoon) ? 0 : hoverPlanet ? 0.3 : 1;
     t += dt * speed;
     if(!reduce) zoom += ((focus >= 0 ? 1 : 0) - zoom) * Math.min(1, dt * 4.5);
     var z = zoom;

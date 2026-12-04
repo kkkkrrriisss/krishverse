@@ -26,6 +26,9 @@
     'uniform vec2 uStormSize;',
     'uniform vec3 uLight;    // direction to the light',
     'uniform vec3 uGlow;     // atmosphere falloff distances, css px',
+    'uniform float uRot;     // extra spin (radians), e.g. from dragging',
+    'uniform float uShade;   // 0 lit .. 1 eclipsed silhouette with a bright rim',
+    'uniform float uBoost;   // extra atmosphere glow, e.g. on hover',
 
     'float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
     'float noise(vec3 x){',
@@ -46,7 +49,7 @@
     '  float h = max(r - 1.0, 0.0) * uR / uDpr;   // css px above the surface',
     '  float side = 0.75 + 0.25 * clamp(dot(p / max(r, 1e-4), L.xy) * 1.5, -1.0, 1.0);',
     '  float ga = (0.7 * exp(-h / uGlow.x) + 0.38 * exp(-h / uGlow.y) + 0.16 * exp(-h / uGlow.z)) * side;',
-    '  ga *= mix(0.85, 0.75, uDark);',
+    '  ga *= mix(0.85, 0.75, uDark) * (1.0 + uBoost + uShade * 0.9);',
     '  if(r > 1.0){ gl_FragColor = vec4(glowCol * ga, ga); return; }',
 
     '  float z = sqrt(max(0.0, 1.0 - r * r));',
@@ -56,7 +59,7 @@
     '  vec3 pole = vec3(0.0, cos(uTilt), sin(uTilt));',
     '  vec3 e2 = vec3(0.0, -sin(uTilt), cos(uTilt));',
     '  vec3 b = vec3(n.x, dot(n, pole), dot(n, e2));',
-    '  float ang = uT * uSpin;',
+    '  float ang = uT * uSpin + uRot;',
     '  float cs = cos(ang), sn = sin(ang);',
     '  b = vec3(cs * b.x + sn * b.z, b.y, -sn * b.x + cs * b.z);',
 
@@ -111,6 +114,11 @@
     '  float rim = pow(1.0 - z, 5.0);',
     '  col = mix(col, glowCol * mix(1.05, 1.1, uDark), rim * 0.75 * side);',
 
+    // eclipse: the face goes dark, the rim catches the light (strongest on top, towards the star)
+    '  float top = 0.55 + 0.45 * clamp(p.y * 1.4, -1.0, 1.0);',
+    '  vec3 sil = mix(vec3(0.17, 0.13, 0.32), vec3(0.015, 0.01, 0.04), uDark);',
+    '  col = mix(col, sil + glowCol * pow(1.0 - z, 3.0) * 1.6 * top, uShade);',
+
     // anti-aliased edge into the glow
     '  float edge = smoothstep(1.0, 1.0 - 1.5 * px, r);',
     '  gl_FragColor = vec4(mix(glowCol * ga, col, edge), mix(ga, 1.0, edge));',
@@ -143,7 +151,7 @@
     gl.enableVertexAttribArray(aLoc);
     gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
     var U = {};
-    ['uC','uR','uT','uDark','uDpr','uTilt','uSpin','uBand','uDetail','uStorm','uStormSize','uLight','uGlow'].forEach(function(k){
+    ['uC','uR','uT','uDark','uDpr','uTilt','uSpin','uBand','uDetail','uStorm','uStormSize','uLight','uGlow','uRot','uShade','uBoost'].forEach(function(k){
       U[k] = gl.getUniformLocation(prog, k);
     });
     gl.uniform1f(U.uTilt, cfg.tilt);
@@ -172,6 +180,7 @@
         gl.uniform1f(U.uDark, document.documentElement.dataset.theme === 'dark' ? 1 : 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
+      set: function(k, v){ gl.uniform1f(U[k], v); },   // uRot, uShade, uBoost
       reduced: reduced
     };
   }

@@ -7,6 +7,7 @@
 <meta name="description" content="Tell me what you're building and where it's stuck.">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('kv-theme')==='dark'?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}</script>
+<script>try{if(sessionStorage.getItem('kv-warp')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('kv-warping');}catch(e){}</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="contact">
@@ -47,7 +48,20 @@
       <p class="eyebrow">Contact</p>
       <h2>Let's build the next thing <br/>in the <em>KrishVerse.</em></h2>
       <p style="max-width:480px;margin:0 auto;color:var(--ink-quiet);font-size:16px;line-height:1.6;">Tell me what you're building and where it's stuck, and I'll tell you honestly whether it's a web problem, a marketing problem, or both.</p>
-      <a href="mailto:krishcodess@gmail.com" class="btn btn-solid" style="margin-top:32px;">Email krishcodess@gmail.com</a>
+      <form class="transmit" id="transmitForm" novalidate>
+        <div class="tx-sat" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><rect x="18" y="18" width="12" height="12" rx="2"/><path d="M6 20h10v8H6zM32 20h10v8H32z"/><path d="M24 18v-6M20 12h8"/><circle cx="24" cy="10" r="2"/></svg>
+        </div>
+        <div class="tx-fields">
+          <label class="tx-field"><span>Your name</span><input name="name" type="text" autocomplete="name"></label>
+          <label class="tx-field"><span>Your email</span><input name="email" type="email" autocomplete="email" required></label>
+          <label class="tx-field"><span>What are you building, and where is it stuck?</span><textarea name="msg" rows="4" required></textarea></label>
+        </div>
+        <button class="btn btn-solid tx-send" type="submit">Send transmission</button>
+        <span class="tx-beam" aria-hidden="true"></span>
+        <p class="tx-status" role="status" aria-live="polite"></p>
+      </form>
+      <p class="tx-alt">Or email directly: <a href="mailto:krishcodess@gmail.com">krishcodess@gmail.com</a></p>
     </div>
   </section>
 </main>
@@ -78,6 +92,8 @@
 </footer>
 
 <script src="js/main.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/planet.js"></script>
+<script src="js/contact.js"></script>
 </body>
 </html>

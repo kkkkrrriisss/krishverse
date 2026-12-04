@@ -7,6 +7,7 @@
 <meta name="description" content="Six years of web development, SEO, design, and automation: the path from PHP developer to web & marketing specialist.">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('kv-theme')==='dark'?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}</script>
+<script>try{if(sessionStorage.getItem('kv-warp')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('kv-warping');}catch(e){}</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="about">
@@ -64,15 +65,43 @@
         <p class="eyebrow">The Path</p>
         <h2 class="section-title">From 2015 <em>to now.</em></h2>
       </div>
-      <div class="slider timeline-slider reveal">
-        <div class="slider-track" id="timelineTrack"></div>
-        <div class="slider-nav">
-          <button class="slider-btn prev" aria-label="Earlier roles"></button>
-          <button class="slider-btn next" aria-label="Later roles"></button>
+      <div class="flight" id="flightPath">
+        <svg class="flight-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="flightGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--indigo)"/><stop offset=".55" stop-color="var(--violet)"/><stop offset="1" stop-color="var(--pink)"/>
+            </linearGradient>
+          </defs>
+          <path class="flight-track"/>
+          <path class="flight-done" stroke="url(#flightGrad)"/>
+          <g class="flight-ship"><g class="flight-ship-body">
+            <path class="ship-flame" d="M-9 -3.5 Q-22 0 -9 3.5 Z"/>
+            <path class="ship-fin" d="M-5 -4 L-11 -10 L-8 -3 Z M-5 4 L-11 10 L-8 3 Z"/>
+            <path class="ship-hull" d="M15 0 Q7 -6.5 -8 -5 L-8 5 Q7 6.5 15 0 Z"/>
+            <circle class="ship-window" cx="3.5" cy="0" r="2.3"/>
+          </g></g>
+        </svg>
+        <ol class="flight-stops" id="timelineTrack"></ol>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="wrap">
+      <div class="orbiting-card reveal">
+        <div class="oc-orbit" aria-hidden="true"><span class="oc-core"></span><span class="oc-ring"><span class="oc-sat"></span></span></div>
+        <div class="oc-body">
+          <p class="eyebrow">Currently orbiting</p>
+          <ul class="oc-list">
+            <li><span>Building</span>KrishVerse, this site: a portfolio that behaves like a small universe.</li>
+            <li><span>Exploring</span>AI-assisted workflows with n8n and Make.com.</li>
+            <li><span>Sharpening</span>GA4 tracking and conversion-focused design.</li>
+          </ul>
+          <p class="oc-updated">Updated December 2026</p>
         </div>
       </div>
     </div>
   </section>
+
 
   <section>
     <div class="wrap">
@@ -109,6 +138,8 @@
 </footer>
 
 <script src="js/main.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/planet.js"></script>
+<script src="js/about.js"></script>
 </body>
 </html>

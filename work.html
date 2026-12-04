@@ -7,6 +7,7 @@
 <meta name="description" content="The full map of live client work: WordPress, Shopify, React, and GoHighLevel builds across e-commerce, enterprise, and brand sites.">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('kv-theme')==='dark'?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}</script>
+<script>try{if(sessionStorage.getItem('kv-warp')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('kv-warping');}catch(e){}</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="work">
@@ -51,10 +52,12 @@
   <section class="orrery-section">
     <div class="wrap">
       <div class="orrery-filters" id="orreryFilters" role="toolbar" aria-label="Zoom into a system"></div>
-      <div class="orrery" id="orrery" role="group" aria-label="Project map: four categories orbit KrishVerse, and each project orbits its category"></div>
+      <div class="orrery-viewport">
+        <div class="orrery" id="orrery" role="group" aria-label="Project map: four categories orbit KrishVerse, and each project orbits its category"></div>
+      </div>
       <p class="orrery-hint">
-        <span class="mouse">Hover a moon to see the project &middot; click to visit &middot; click a planet to zoom in</span>
-        <span class="touch">Tap a moon to visit &middot; tap a planet to zoom in</span>
+        <span class="mouse">Hover a moon to see the project &middot; click it for its mission brief &middot; click a planet to zoom in</span>
+        <span class="touch">Tap a moon for its mission brief &middot; tap a planet to zoom in</span>
       </p>
     </div>
   </section>
@@ -95,6 +98,7 @@
 </footer>
 
 <script src="js/main.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/planet.js"></script>
 <script src="js/orbit.js"></script>
 </body>

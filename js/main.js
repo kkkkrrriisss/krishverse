@@ -102,13 +102,17 @@
   /* ---------- render: about timeline ---------- */
   var timelineTrack = document.getElementById('timelineTrack');
   if(timelineTrack){
+    // stops along the flight path (js/about.js draws the path and flies the ship)
     timelineTrack.innerHTML = TIMELINE.map(function(t){
-      return '<div class="timeline-card">'+
-        '<div class="timeline-range">'+t.range+'</div>'+
-        '<h3>'+t.role+'</h3>'+
-        '<div class="timeline-org">'+t.org+' &middot; '+t.loc+'</div>'+
-        '<p class="tl-note">'+t.note+'</p>'+
-      '</div>';
+      return '<li class="flight-stop">'+
+        '<span class="flight-planet" aria-hidden="true"></span>'+
+        '<div class="timeline-card">'+
+          '<div class="timeline-range">'+t.range+'</div>'+
+          '<h3>'+t.role+'</h3>'+
+          '<div class="timeline-org">'+t.org+' &middot; '+t.loc+'</div>'+
+          '<p class="tl-note">'+t.note+'</p>'+
+        '</div>'+
+      '</li>';
     }).join('');
   }
 
@@ -261,49 +265,6 @@
     });
   }
 
-  /* ---------- custom cursor + sparkle trail ---------- */
-  function initCosmicCursor(){
-    if(reduce) return;
-    if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
-    document.body.classList.add('custom-cursor');
-    var dot = document.createElement('div');
-    dot.id = 'cursorDot';
-    document.body.appendChild(dot);
-
-    var px=0, py=0, tx=0, ty=0, started=false;
-    function raf(){
-      px += (tx-px)*0.35; py += (ty-py)*0.35;
-      dot.style.transform = 'translate(' + px + 'px,' + py + 'px) translate(-50%,-50%)';
-      requestAnimationFrame(raf);
-    }
-    requestAnimationFrame(raf);
-
-    var sparkColors = ['var(--indigo)','var(--violet)','var(--pink)','var(--cyan)'];
-    var lastSpark = 0;
-    function spawnSparkle(x,y){
-      var s = document.createElement('span');
-      s.className = 'sparkle';
-      s.style.left = x+'px'; s.style.top = y+'px';
-      s.style.setProperty('--sc', sparkColors[Math.floor(Math.random()*sparkColors.length)]);
-      s.style.marginLeft = (Math.random()*10-5).toFixed(1)+'px';
-      document.body.appendChild(s);
-      s.addEventListener('animationend', function(){ s.remove(); });
-    }
-
-    window.addEventListener('mousemove', function(e){
-      tx = e.clientX; ty = e.clientY;
-      if(!started){ px = tx; py = ty; started = true; }
-      dot.classList.add('active');
-      var now = performance.now();
-      if(now - lastSpark > 55){
-        lastSpark = now;
-        spawnSparkle(e.clientX, e.clientY);
-      }
-    });
-    window.addEventListener('mousedown', function(){ dot.classList.add('pressed'); });
-    window.addEventListener('mouseup', function(){ dot.classList.remove('pressed'); });
-    document.documentElement.addEventListener('mouseleave', function(){ dot.classList.remove('active'); });
-  }
 
   /* ---------- reveal on scroll ---------- */
   function initReveal(){
@@ -373,14 +334,19 @@
     function drawFrame(){
       var col = colors();
       ctx.clearRect(0,0,W,H);
+      var nowT = performance.now(), dtT = Math.min(0.5, (nowT - (lastT || nowT)) / 1000); lastT = nowT;
+      var ease = 1 - Math.exp(-dtT * 3.5);                  // time-based, so slow devices still arrive
+      shapeK += ((shape ? 1 : 0) - shapeK) * ease;          // eases into / out of a constellation
       if(!reduce){
         particles.forEach(function(p){
+          if(shape && p.tx != null){ p.x += (p.tx - p.x) * ease; p.y += (p.ty - p.y) * ease; return; }
           p.x += p.vx; p.y += p.vy;
           if(p.x < -20) p.x = W+20; if(p.x > W+20) p.x = -20;
           if(p.y < -20) p.y = H+20; if(p.y > H+20) p.y = -20;
         });
       }
-      var maxDist = Math.min(190, W*0.16);
+      var free = Math.min(190, W*0.16);
+      var maxDist = shape ? free + (shape.link - free) * shapeK : free;
       for(var i=0;i<particles.length;i++){
         for(var j=i+1;j<particles.length;j++){
           var a = particles[i], b = particles[j];
@@ -388,8 +354,8 @@
           var d = Math.sqrt(dx*dx+dy*dy);
           if(d < maxDist){
             ctx.strokeStyle = col.a;
-            ctx.globalAlpha = (1 - d/maxDist) * 0.2;
-            ctx.lineWidth = 1;
+            ctx.globalAlpha = (1 - d/maxDist) * (0.2 + shapeK * 0.5);
+            ctx.lineWidth = 1 + shapeK * 0.6;
             ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
           }
         }
@@ -397,13 +363,38 @@
       particles.forEach(function(p){
         ctx.beginPath();
         ctx.fillStyle = p.hub ? col.c : col.a;
-        ctx.globalAlpha = p.hub ? 0.55 : 0.3;
-        ctx.arc(p.x,p.y, p.hub?2.8:1.4, 0, Math.PI*2);
+        ctx.globalAlpha = (p.hub ? 0.55 : 0.3) + shapeK * 0.45;
+        ctx.arc(p.x,p.y, (p.hub?2.8:1.4) + shapeK * 1.2, 0, Math.PI*2);
         ctx.fill();
       });
       ctx.globalAlpha = 1;
       if(!reduce) requestAnimationFrame(drawFrame);
     }
+    /* the background stars can gather into a shape (the hidden constellation in js/fx.js):
+       KVSky.form(points in viewport px, link distance) and KVSky.release() */
+    var shape = null, shapeK = 0, lastT = 0;
+    window.KVSky = {
+      form: function(pts, link){
+        // add stars until there is one per point, then give each a target
+        while(particles.length < pts.length){
+          particles.push({x:Math.random()*W, y:Math.random()*H, vx:(Math.random()-0.5)*0.1, vy:(Math.random()-0.5)*0.1, hub:Math.random() < 0.1, extra:true});
+        }
+        var pool = particles.slice().sort(function(){ return Math.random() - 0.5; });
+        pool.forEach(function(p, i){
+          var t = pts[i];
+          p.tx = t ? t[0] + 12 : null; p.ty = t ? t[1] + 12 : null;   // +12: the canvas overhangs the viewport
+          if(reduce && t){ p.x = p.tx; p.y = p.ty; }
+        });
+        shape = {link:link};
+        if(reduce){ shapeK = 1; drawFrame(); }
+      },
+      release: function(){
+        shape = null;
+        particles.forEach(function(p){ p.tx = p.ty = null; p.vx = (Math.random()-0.5)*0.6; p.vy = (Math.random()-0.5)*0.6; });
+        setTimeout(function(){ particles.forEach(function(p){ p.vx *= 0.17; p.vy *= 0.17; }); }, 1500);
+        if(reduce){ shapeK = 0; resizeCanvas(); drawFrame(); }
+      }
+    };
     window.addEventListener('resize', resizeCanvas);
     // the animated loop picks up new colors each frame; a static canvas needs a redraw
     document.addEventListener('kv-themechange', function(){ if(reduce) drawFrame(); });
@@ -427,5 +418,4 @@
   wireSliders();
   wireCapMap();
   wireMagnetic();
-  initCosmicCursor();
 })();
