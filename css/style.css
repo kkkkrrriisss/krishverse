@@ -590,7 +590,10 @@ section + section:not(.band){padding-top:0;}
   background:radial-gradient(ellipse 1100px 260px at 46% 0, var(--halo-near), transparent 70%);
 }
 /* The real planet: js/planet.js draws it with WebGL and hides the CSS fallback */
-.planet-canvas{position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none;}
+.planet-canvas{position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none;
+  /* the outer haze hasn't fully faded by the canvas top, so fade it out there instead of ending in a hard line */
+  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 calc(var(--planet-top) * .85));
+  mask-image:linear-gradient(to bottom, transparent, #000 calc(var(--planet-top) * .85));}
 .planet-gl .footer-horizon{display:none;}
 
 .site-footer .wrap{position:relative; pointer-events:auto;}
